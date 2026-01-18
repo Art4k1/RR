@@ -1,0 +1,296 @@
+<!DOCTYPE html>
+<html lang="uk">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Room Rental | Custom Edition</title>
+    <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;700&family=JetBrains+Mono&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --bg: #030303;
+            --panel: #0d0d0d;
+            --accent: #00d4ff;
+            --red: #ff3366;
+            --green: #00ff99;
+            --glass: rgba(255, 255, 255, 0.03);
+            --border: rgba(255, 255, 255, 0.1);
+        }
+
+        * { margin: 0; padding: 0; box-sizing: border-box; outline: none; }
+        body {
+            font-family: 'Outfit', sans-serif;
+            background: var(--bg);
+            color: #fff;
+            display: flex;
+            justify-content: center;
+            min-height: 100vh;
+            padding: 20px;
+        }
+
+        .container { width: 100%; max-width: 450px; display: flex; flex-direction: column; gap: 20px; }
+
+        /* Wallet Section */
+        .card {
+            background: var(--panel);
+            border: 1px solid var(--border);
+            border-radius: 28px;
+            padding: 25px;
+            position: relative;
+            overflow: hidden;
+        }
+        .balance-label { font-size: 12px; text-transform: uppercase; letter-spacing: 2px; color: #666; }
+        .balance-val { font-family: 'JetBrains Mono', monospace; font-size: 3.5rem; font-weight: 700; margin: 10px 0; }
+        .currency { color: var(--accent); }
+
+        /* Day Header */
+        .day-header { display: flex; justify-content: space-between; align-items: center; }
+        .day-title { font-size: 1.5rem; font-weight: 700; }
+        .setup-btn { background: var(--glass); border: 1px solid var(--border); color: #fff; padding: 8px 15px; border-radius: 12px; cursor: pointer; font-size: 13px; }
+
+        /* Task List */
+        .task-list { display: flex; flex-direction: column; gap: 12px; }
+        .task-card {
+            background: var(--glass);
+            border: 1px solid var(--border);
+            border-radius: 20px;
+            padding: 16px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            animation: fadeIn 0.4s ease;
+        }
+        @keyframes fadeIn { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
+        
+        .task-info { flex: 1; }
+        .task-text { display: block; font-weight: 500; font-size: 1rem; }
+        .task-fine { font-family: 'JetBrains Mono'; font-size: 12px; color: var(--red); }
+
+        .btn-group { display: flex; gap: 10px; }
+        .btn-check {
+            width: 45px; height: 45px; border-radius: 15px; border: none; cursor: pointer;
+            background: #1a1a1a; color: #444; font-size: 1.2rem; transition: 0.3s;
+        }
+        .btn-check.ok.active { background: var(--green); color: #000; box-shadow: 0 0 20px rgba(0, 255, 153, 0.4); }
+        .btn-check.fail.active { background: var(--red); color: #fff; box-shadow: 0 0 20px rgba(255, 51, 102, 0.4); }
+
+        /* Progress Bar */
+        .progress-box { height: 6px; background: #1a1a1a; border-radius: 3px; margin-top: 15px; overflow: hidden; }
+        .progress-fill { height: 100%; background: var(--accent); width: 0%; transition: 0.5s cubic-bezier(0.4, 0, 0.2, 1); }
+
+        /* Main Button */
+        .next-btn {
+            background: #fff; color: #000; border: none; padding: 22px; border-radius: 20px;
+            font-weight: 800; font-size: 14px; text-transform: uppercase; cursor: pointer;
+            transition: 0.3s; margin-top: 10px;
+        }
+        .next-btn:disabled { background: #1a1a1a; color: #444; cursor: not-allowed; }
+
+        /* Setup Overlay */
+        #setupOverlay {
+            position: fixed; inset: 0; background: var(--bg); z-index: 100; padding: 25px;
+            display: none; flex-direction: column; overflow-y: auto;
+        }
+        .setup-item { background: var(--panel); padding: 15px; border-radius: 15px; margin-bottom: 10px; border: 1px solid var(--border); }
+        .setup-input { background: transparent; border: none; border-bottom: 1px solid #333; color: #fff; padding: 8px; width: 60%; font-size: 14px; }
+        .setup-fine { background: transparent; border: none; border-bottom: 1px solid #333; color: var(--red); padding: 8px; width: 30%; font-family: 'JetBrains Mono'; }
+        
+        .stats { display: flex; gap: 10px; margin-top: 10px; }
+        .stat-card { flex: 1; background: var(--panel); border: 1px solid var(--border); padding: 15px; border-radius: 18px; text-align: center; }
+        .stat-val { display: block; font-family: 'JetBrains Mono'; font-size: 1.2rem; color: var(--accent); }
+        .stat-lbl { font-size: 10px; color: #555; text-transform: uppercase; }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <div class="day-header">
+        <div class="day-title" id="dayTitle">День 1</div>
+        <button class="setup-btn" onclick="openSetup()">ПЛАНУВАННЯ</button>
+    </div>
+
+    <div class="card">
+        <div class="balance-label">Доступна оренда</div>
+        <div class="balance-val"><span id="balance">100</span><span class="currency">₴</span></div>
+        <div class="progress-box"><div id="progressFill" class="progress-fill"></div></div>
+    </div>
+
+    <div class="stats">
+        <div class="stat-card"><span id="statDone" class="stat-val">0</span><span class="stat-lbl">Виконано</span></div>
+        <div class="stat-card"><span id="statLost" class="stat-val">0</span><span class="stat-lbl">Штрафи ₴</span></div>
+    </div>
+
+    <div id="taskList" class="task-list">
+        </div>
+
+    <button id="nextBtn" class="next-btn" onclick="completeDay()" disabled>Завершити день</button>
+</div>
+
+<div id="setupOverlay">
+    <h2 style="margin-bottom: 20px;">Налаштування тижня</h2>
+    <div style="margin-bottom: 20px;">
+        <label>Стартова сума на тиждень (₴): </label>
+        <input type="number" id="baseSum" class="setup-input" style="width: 80px;" value="100">
+    </div>
+    <div id="setupTasksContainer">
+        </div>
+    <button class="next-btn" onclick="saveSetup()">Зберегти та почати заново</button>
+    <button class="setup-btn" style="margin-top: 15px;" onclick="closeSetup()">Скасувати</button>
+</div>
+
+<script>
+    const DAYS = ["Понеділок", "Вівторок", "Середа", "Четвер", "П'ятниця", "Субота", "Неділя"];
+    
+    let state = {
+        initialSum: 100,
+        balance: 100,
+        dayIdx: 0,
+        stats: { done: 0, lost: 0 },
+        plans: Array(7).fill(null).map(() => []), // Масив з 7 днів, у кожному до 5 завдань
+        checks: {} // Поточні відмітки { taskId: 'ok'/'fail' }
+    };
+
+    function init() {
+        const saved = localStorage.getItem('roomCustomState');
+        if (saved) {
+            state = JSON.parse(saved);
+        } else {
+            // Дефолтні завдання, якщо порожньо
+            state.plans[0] = [{ text: "Заправити ліжко", fine: 10 }];
+        }
+        render();
+    }
+
+    function render() {
+        document.getElementById('balance').innerText = state.balance;
+        document.getElementById('dayTitle').innerText = DAYS[state.dayIdx];
+        document.getElementById('statDone').innerText = state.stats.done;
+        document.getElementById('statLost').innerText = state.stats.lost;
+
+        const list = document.getElementById('taskList');
+        list.innerHTML = '';
+        
+        const todayTasks = state.plans[state.dayIdx] || [];
+        
+        if (todayTasks.length === 0) {
+            list.innerHTML = `<p style="color:#444; text-align:center; padding:20px;">На цей день завдань немає. Натисни "Планування".</p>`;
+        }
+
+        todayTasks.forEach((task, idx) => {
+            const taskId = `d${state.dayIdx}t${idx}`;
+            const status = state.checks[taskId];
+            const div = document.createElement('div');
+            div.className = 'task-card';
+            div.innerHTML = `
+                <div class="task-info">
+                    <span class="task-text">${task.text}</span>
+                    <span class="task-fine">-${task.fine} ₴</span>
+                </div>
+                <div class="btn-group">
+                    <button class="btn-check ok ${status === 'ok' ? 'active' : ''}" onclick="setCheck('${taskId}', 'ok')">✓</button>
+                    <button class="btn-check fail ${status === 'fail' ? 'active' : ''}" onclick="setCheck('${taskId}', 'fail')">✕</button>
+                </div>
+            `;
+            list.appendChild(div);
+        });
+
+        updateProgress();
+    }
+
+    function setCheck(id, val) {
+        state.checks[id] = val;
+        save();
+        render();
+    }
+
+    function updateProgress() {
+        const tasks = state.plans[state.dayIdx] || [];
+        const answered = tasks.filter((_, i) => state.checks[`d${state.dayIdx}t${i}`]).length;
+        const percent = tasks.length ? (answered / tasks.length) * 100 : 100;
+        document.getElementById('progressFill').style.width = percent + '%';
+        document.getElementById('nextBtn').disabled = answered < tasks.length && tasks.length > 0;
+    }
+
+    function completeDay() {
+        const tasks = state.plans[state.dayIdx];
+        let fine = 0;
+
+        tasks.forEach((t, i) => {
+            if (state.checks[`d${state.dayIdx}t${i}`] === 'fail') {
+                fine += parseInt(t.fine);
+                state.stats.lost += parseInt(t.fine);
+            } else {
+                state.stats.done++;
+            }
+        });
+
+        state.balance = Math.max(10, state.balance - fine);
+
+        if (state.dayIdx === 6) {
+            alert(`Тиждень завершено! Залишок: ${state.balance} ₴. Баланс оновлено до ${state.initialSum} ₴`);
+            state.dayIdx = 0;
+            state.balance = state.initialSum;
+            state.checks = {};
+        } else {
+            state.dayIdx++;
+        }
+
+        save();
+        render();
+    }
+
+    function openSetup() {
+        const container = document.getElementById('setupTasksContainer');
+        container.innerHTML = '';
+        
+        DAYS.forEach((day, dIdx) => {
+            const dayDiv = document.createElement('div');
+            dayDiv.className = 'setup-item';
+            dayDiv.innerHTML = `<strong>${day}</strong> (макс. 5)`;
+            
+            for(let i=0; i<5; i++) {
+                const task = state.plans[dIdx][i] || { text: '', fine: '' };
+                dayDiv.innerHTML += `
+                    <div style="margin-top:8px;">
+                        <input type="text" class="setup-input" placeholder="Завдання ${i+1}" value="${task.text}" id="in-${dIdx}-${i}">
+                        <input type="number" class="setup-fine" placeholder="₴" value="${task.fine}" id="fn-${dIdx}-${i}">
+                    </div>
+                `;
+            }
+            container.appendChild(dayDiv);
+        });
+        
+        document.getElementById('setupOverlay').style.display = 'flex';
+    }
+
+    function saveSetup() {
+        const newPlans = [];
+        for(let d=0; d<7; d++) {
+            const dayTasks = [];
+            for(let t=0; t<5; t++) {
+                const text = document.getElementById(`in-${d}-${t}`).value;
+                const fine = document.getElementById(`fn-${d}-${t}`).value;
+                if(text) dayTasks.push({ text, fine: fine || 0 });
+            }
+            newPlans.push(dayTasks);
+        }
+        
+        state.initialSum = parseInt(document.getElementById('baseSum').value) || 100;
+        state.balance = state.initialSum;
+        state.plans = newPlans;
+        state.dayIdx = 0;
+        state.checks = {};
+        state.stats = { done: 0, lost: 0 };
+        
+        save();
+        render();
+        closeSetup();
+    }
+
+    function closeSetup() { document.getElementById('setupOverlay').style.display = 'none'; }
+    function save() { localStorage.setItem('roomCustomState', JSON.stringify(state)); }
+
+    init();
+</script>
+
+</body>
+</html>
